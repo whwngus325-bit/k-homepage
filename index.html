@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>K.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --black: #000000;
+      --white: #ffffff;
+      --gray: #999999;
+      --light: #f5f5f5;
+      --node-r: 88px;
+      --center-r: 130px;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--white);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* ── Camera ── */
+    #video {
+      position: fixed;
+      inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      pointer-events: none;
+      z-index: 0;
+    }
+    #video.on { opacity: 0.10; }
+
+    /* ── Dot grid ── */
+    .dot-grid {
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle, #d4d4d4 1px, transparent 1px);
+      background-size: 30px 30px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ── SVG connectors ── */
+    #svg-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      overflow: visible;
+    }
+
+    .connector {
+      stroke: var(--black);
+      stroke-width: 1px;
+      fill: none;
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .connector.vis { stroke-dashoffset: 0; }
+
+    /* ── Center node ── */
+    #center {
+      position: fixed;
+      width: var(--center-r);
+      height: var(--center-r);
+      border-radius: 50%;
+      background: var(--black);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transform: translate(-50%, -50%);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      user-select: none;
+    }
+    #center:hover { transform: translate(-50%, -50%) scale(1.07); }
+    #center.pulse { animation: centerPulse 0.35s ease; }
+
+    @keyframes centerPulse {
+      0%   { transform: translate(-50%, -50%) scale(1); }
+      40%  { transform: translate(-50%, -50%) scale(0.93); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .center-label {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 50px;
+      font-weight: 300;
+      color: var(--white);
+      letter-spacing: -2px;
+      line-height: 1;
+    }
+
+    /* ── Branch nodes ── */
+    .branch-node {
+      position: fixed;
+      width: var(--node-r);
+      height: var(--node-r);
+      border-radius: 50%;
+      border: 1.5px solid var(--black);
+      background: var(--white);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      z-index: 5;
+      transform: translate(-50%, -50%) scale(0.3);
+      opacity: 0;
+      transition:
+        opacity 0.4s ease,
+        transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background 0.2s ease,
+        border-color 0.2s ease;
+      pointer-events: none;
+    }
+    .branch-node.vis {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+    .branch-node:hover,
+    .branch-node.dwell-hover {
+      background: var(--black);
+      border-color: var(--black);
+    }
+    .branch-node:hover .n-icon,
+    .branch-node.dwell-hover .n-icon,
+    .branch-node:hover .n-label,
+    .branch-node.dwell-hover .n-label {
+      color: var(--white);
+    }
+    .branch-node.selected {
+      background: var(--black);
+      border-color: var(--black);
+    }
+    .branch-node.selected .n-icon,
+    .branch-node.selected .n-label { color: var(--white); }
+
+    .n-icon {
+      font-size: 22px;
+      color: var(--black);
+      transition: color 0.2s;
+      line-height: 1;
+    }
+    .n-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--black);
+      transition: color 0.2s;
+    }
+
+    /* ── Camera toggle button ── */
+    #cam-btn {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--black);
+      border: none;
+      cursor: pointer;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, background 0.2s ease;
+      outline: none;
+    }
+    #cam-btn:hover { transform: scale(1.1); }
+    #cam-btn.on { background: #333; }
+    #cam-btn i { font-size: 20px; color: var(--white); }
+
+    /* ── Hand cursor ── */
+    #hand-cursor {
+      position: fixed;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--black);
+      pointer-events: none;
+      z-index: 100;
+      transform: translate(-50%, -50%);
+      display: none;
+      transition: width 0.08s, height 0.08s;
+      box-shadow: 0 0 0 3px rgba(0,0,0,0.15);
+    }
+    #hand-cursor.pinch {
+      width: 10px;
+      height: 10px;
+      background: #444;
+    }
+
+    /* ── Dwell progress ring ── */
+    #dwell-svg {
+      position: fixed;
+      pointer-events: none;
+      z-index: 99;
+      display: none;
+      transform: translate(-50%, -50%);
+    }
+    #dwell-track { opacity: 0.15; }
+    #dwell-fill {
+      transform-origin: center;
+      transform: rotate(-90deg);
+      stroke-dasharray: 251.2;
+      stroke-dashoffset: 251.2;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.06s linear;
+    }
+
+    /* ── Hint ── */
+    #hint {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      letter-spacing: 2.5px;
+      color: var(--gray);
+      text-transform: uppercase;
+      z-index: 20;
+      transition: opacity 0.4s ease;
+      white-space: nowrap;
+    }
+
+    /* ── Camera status ── */
+    #cam-status {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      color: var(--gray);
+      text-transform: uppercase;
+      z-index: 30;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    #cam-status.on { opacity: 1; }
+
+    /* ── Loading overlay ── */
+    #loading {
+      position: fixed;
+      inset: 0;
+      background: var(--white);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      gap: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    #loading.on { opacity: 1; pointer-events: all; }
+    #loading p {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--gray);
+      text-transform: uppercase;
+    }
+    .loader {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid #ddd;
+      border-top-color: var(--black);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<video id="video" autoplay playsinline muted></video>
+<div class="dot-grid"></div>
+
+<svg id="svg-layer">
+  <line id="l0" class="connector"/>
+  <line id="l1" class="connector"/>
+  <line id="l2" class="connector"/>
+  <line id="l3" class="connector"/>
+  <line id="l4" class="connector"/>
+  <line id="l5" class="connector"/>
+</svg>
+
+<div id="center" onclick="toggleMap()">
+  <span class="center-label">K.</span>
+</div>
+
+<div class="branch-node" id="n0" data-label="프로필">
+  <i class="ti ti-user n-icon"></i>
+  <span class="n-label">프로필</span>
+</div>
+<div class="branch-node" id="n1" data-label="영상">
+  <i class="ti ti-video n-icon"></i>
+  <span class="n-label">영상</span>
+</div>
+<div class="branch-node" id="n2" data-label="그림">
+  <i class="ti ti-brush n-icon"></i>
+  <span class="n-label">그림</span>
+</div>
+<div class="branch-node" id="n3" data-label="명언">
+  <i class="ti ti-quote n-icon"></i>
+  <span class="n-label">명언</span>
+</div>
+<div class="branch-node" id="n4" data-label="시간">
+  <i class="ti ti-clock n-icon"></i>
+  <span class="n-label">시간</span>
+</div>
+<div class="branch-node" id="n5" data-label="수입">
+  <i class="ti ti-coin n-icon"></i>
+  <span class="n-label">수입</span>
+</div>
+
+<!-- Finger cursor -->
+<div id="hand-cursor"></div>
+
+<!-- Dwell ring SVG (80px = r40, circumference=251.2) -->
+<svg id="dwell-svg" width="96" height="96" viewBox="0 0 96 96">
+  <circle id="dwell-track" cx="48" cy="48" r="40" fill="none" stroke="#000" stroke-width="2"/>
+  <circle id="dwell-fill"  cx="48" cy="48" r="40" fill="none" stroke="#000" stroke-width="2.5"/>
+</svg>
+
+<button id="cam-btn" onclick="toggleCamera()" title="카메라 손 인식 ON/OFF">
+  <i class="ti ti-camera"></i>
+</button>
+
+<div id="cam-status">● 손 인식 중</div>
+<div id="hint">click K. to explore</div>
+
+<div id="loading">
+  <div class="loader"></div>
+  <p>손 인식 모델 로딩 중</p>
+</div>
+
+<!-- MediaPipe -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+'use strict';
+
+/* ─── Layout ─── */
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+const ANGLES_DEG = [-90, -30, 30, 90, 150, 210];
+const ORBIT = () => Math.min(W(), H()) * 0.33;
+const cx = () => W() / 2;
+const cy = () => H() / 2;
+
+function nodePos(i) {
+  const a = ANGLES_DEG[i] * Math.PI / 180;
+  const r = ORBIT();
+  return { x: cx() + r * Math.cos(a), y: cy() + r * Math.sin(a) };
+}
+
+const center  = document.getElementById('center');
+const nodes   = Array.from({ length: 6 }, (_, i) => document.getElementById('n' + i));
+const lines   = Array.from({ length: 6 }, (_, i) => document.getElementById('l' + i));
+const hint    = document.getElementById('hint');
+
+function applyLayout() {
+  center.style.left = cx() + 'px';
+  center.style.top  = cy() + 'px';
+  nodes.forEach((nd, i) => {
+    const p = nodePos(i);
+    nd.style.left = p.x + 'px';
+    nd.style.top  = p.y + 'px';
+  });
+  lines.forEach((ln, i) => {
+    ln.setAttribute('x1', cx()); ln.setAttribute('y1', cy());
+    ln.setAttribute('x2', isOpen ? nodePos(i).x : cx());
+    ln.setAttribute('y2', isOpen ? nodePos(i).y : cy());
+  });
+}
+applyLayout();
+window.addEventListener('resize', applyLayout);
+
+/* ─── Mind Map ─── */
+let isOpen = false;
+
+function toggleMap() {
+  isOpen = !isOpen;
+  center.classList.add('pulse');
+  center.addEventListener('animationend', () => center.classList.remove('pulse'), { once: true });
+  hint.style.opacity = isOpen ? '0' : '1';
+
+  nodes.forEach((nd, i) => {
+    const p = nodePos(i);
+    const ln = lines[i];
+
+    if (isOpen) {
+      ln.setAttribute('x2', p.x);
+      ln.setAttribute('y2', p.y);
+      setTimeout(() => {
+        ln.classList.add('vis');
+        setTimeout(() => nd.classList.add('vis'), 80 + i * 65);
+      }, i * 45);
+    } else {
+      nd.classList.remove('vis', 'selected', 'dwell-hover');
+      ln.classList.remove('vis');
+      setTimeout(() => {
+        ln.setAttribute('x2', cx());
+        ln.setAttribute('y2', cy());
+      }, 450);
+    }
+  });
+}
+
+function selectNode(nd) {
+  nodes.forEach(n => n.classList.remove('selected'));
+  nd.classList.add('selected');
+}
+
+/* ─── Hand Tracking ─── */
+let camOn = false;
+let mpHands = null;
+let mpCamera = null;
+
+const video      = document.getElementById('video');
+const camBtn     = document.getElementById('cam-btn');
+const camStatus  = document.getElementById('cam-status');
+const handCursor = document.getElementById('hand-cursor');
+const dwellSVG   = document.getElementById('dwell-svg');
+const dwellFill  = document.getElementById('dwell-fill');
+const loading    = document.getElementById('loading');
+
+const CIRCUMFERENCE = 2 * Math.PI * 40; // 251.2
+const DWELL_MS  = 1200;
+const HIT_R     = 52;  // px
+const HIT_CENTER = 68; // px
+
+let dwellTarget = null;
+let dwellStart  = null;
+
+async function toggleCamera() {
+  if (!camOn) {
+    camOn = true;
+    camBtn.classList.add('on');
+    camBtn.querySelector('i').className = 'ti ti-camera-off';
+    camStatus.classList.add('on');
+    video.classList.add('on');
+    if (!mpHands) await initMP();
+    else if (mpCamera) mpCamera.start();
+  } else {
+    camOn = false;
+    camBtn.classList.remove('on');
+    camBtn.querySelector('i').className = 'ti ti-camera';
+    camStatus.classList.remove('on');
+    video.classList.remove('on');
+    handCursor.style.display = 'none';
+    dwellSVG.style.display = 'none';
+    clearDwell();
+    if (mpCamera) mpCamera.stop();
+  }
+}
+
+async function initMP() {
+  loading.classList.add('on');
+
+  mpHands = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`
+  });
+
+  mpHands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.72,
+    minTrackingConfidence: 0.65
+  });
+
+  mpHands.onResults(onResults);
+
+  // First send triggers model download
+  await mpHands.initialize();
+
+  loading.classList.remove('on');
+
+  mpCamera = new Camera(video, {
+    onFrame: async () => {
+      if (camOn) await mpHands.send({ image: video });
+    },
+    width: 640,
+    height: 480
+  });
+
+  mpCamera.start();
+}
+
+function onResults(res) {
+  if (!camOn) return;
+
+  if (!res.multiHandLandmarks?.length) {
+    handCursor.style.display = 'none';
+    dwellSVG.style.display = 'none';
+    clearDwell();
+    nodes.forEach(n => n.classList.remove('dwell-hover'));
+    return;
+  }
+
+  const lm  = res.multiHandLandmarks[0];
+  const tip = lm[8];            // index finger tip (landmark 8)
+  const mid = lm[12];           // middle finger tip (landmark 12)
+
+  // Mirror X for natural interaction
+  const fx = (1 - tip.x) * W();
+  const fy = tip.y * H();
+
+  // Pinch detection (index + thumb distance)
+  const thumb = lm[4];
+  const dx = tip.x - thumb.x, dy = tip.y - thumb.y;
+  const pinch = Math.hypot(dx, dy) < 0.07;
+
+  handCursor.style.display = 'block';
+  handCursor.style.left = fx + 'px';
+  handCursor.style.top  = fy + 'px';
+  handCursor.classList.toggle('pinch', pinch);
+
+  // ── Hit test ──
+  let hit = null;
+  let hitPos = null;
+
+  // Center node
+  if (Math.hypot(fx - cx(), fy - cy()) < HIT_CENTER) {
+    hit = 'center';
+    hitPos = { x: cx(), y: cy() };
+  }
+
+  // Branch nodes
+  if (!hit && isOpen) {
+    for (let i = 0; i < 6; i++) {
+      const nd = nodes[i];
+      if (!nd.classList.contains('vis')) continue;
+      const p = nodePos(i);
+      if (Math.hypot(fx - p.x, fy - p.y) < HIT_R) {
+        hit = nd;
+        hitPos = p;
+        break;
+      }
+    }
+  }
+
+  if (hit) {
+    const now = Date.now();
+
+    // Hover style
+    nodes.forEach(n => n.classList.remove('dwell-hover'));
+    if (hit !== 'center') hit.classList.add('dwell-hover');
+
+    if (dwellTarget !== hit) {
+      dwellTarget = hit;
+      dwellStart = now;
+      dwellFill.style.strokeDashoffset = CIRCUMFERENCE;
+    }
+
+    const pct = Math.min((now - dwellStart) / DWELL_MS, 1);
+    dwellFill.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+
+    dwellSVG.style.display = 'block';
+    dwellSVG.style.left = hitPos.x + 'px';
+    dwellSVG.style.top  = hitPos.y + 'px';
+
+    if (pct >= 1) {
+      // Trigger action
+      clearDwell();
+      dwellSVG.style.display = 'none';
+      nodes.forEach(n => n.classList.remove('dwell-hover'));
+
+      if (hit === 'center') {
+        toggleMap();
+      } else {
+        selectNode(hit);
+      }
+    }
+  } else {
+    clearDwell();
+    dwellSVG.style.display = 'none';
+    nodes.forEach(n => n.classList.remove('dwell-hover'));
+  }
+}
+
+function clearDwell() {
+  dwellTarget = null;
+  dwellStart  = null;
+  dwellFill.style.strokeDashoffset = CIRCUMFERENCE;
+}
+</script>
+</body>
+</html>
